@@ -6,11 +6,13 @@ Open Quipu is a research database for citing, comparing, and reconstructing quip
 
 | Edition | Best for | Contents | Downloads |
 | --- | --- | --- | --- |
-| **Small** | First queries, spreadsheets, and simple pattern comparisons | One table with **37,526 level-one cords**. Six columns: cord ID, quipu ID, OKR ID, order, value, and color. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.sqlite) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/cords.csv) |
+| **Small** | First queries, spreadsheets, and simple pattern comparisons | A six-column table with **37,526 level-one cords**, plus a one-column inventory of QU IDs. No join is needed to explore order, value, and color. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.sqlite) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/cords.csv) · [Quipu IDs CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.csv) |
 | **Medium** | Related cords, reconstruction, and research across the curated inventory | The canonical `quipu` and `cord` tables: **600 inventory entries and 52,706 cords** across all recorded levels. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.sqlite) · [Quipus CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.csv) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/cords.csv) |
 | **Large** | Auditing or working directly with source measurements and metadata | Medium plus every data table from both upstream SQLite files, the **702-entry KH registry**, and curation cross-references. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/large/quipus.sqlite) · [CSV tables](./large/csv/) |
 
-The editions share the same quipu and cord identifiers where records overlap. CSVs use UTF-8 with a BOM. An empty CSV cell can represent SQL `NULL` or a source empty string; use SQLite if you need to distinguish them. [SHA-256 checksums](./SHA256SUMS) cover all downloads.
+In all three editions, **`quipu.quipu_id` is the primary key**. It uses `QU` followed by four digits, such as `QU0001`. The `cord` table uses `cord_id` as its row key and `quipu_id` to link each cord to its quipu. OKR identifiers such as `KH0002` remain available for source citation.
+
+CSVs use UTF-8 with a BOM. An empty CSV cell can represent SQL `NULL` or a source empty string; use SQLite if you need to distinguish them. [SHA-256 checksums](./SHA256SUMS) cover all downloads.
 
 ## Small: your first query
 
@@ -68,6 +70,8 @@ Remove the level filter to retrieve all 31 cords of `KH0002`, and use `parent_co
 
 Large contains all 32 upstream tables (25 in `khipu.db` and 7 in `AS1-AS9.db`). Table names start with `okr_` or `as1_as9_` to keep the source files separate. Their columns and values are preserved, including knot positions, color intervals, physical measurements, original notes, and lookup codes. Source rows outside Medium's curated selection are also available. The copies preserve data, not the original indexes or constraints. Standalone spreadsheets, images, and other non-SQLite archival files remain in the [upstream OKR release](https://doi.org/10.5281/zenodo.18025748).
 
+Source tables with a quipu association also expose `quipu_id` as a foreign key to the research inventory. The build uses a source row's `KHIPU_ID` where available and follows the source cord for knots and knot groups. If the source record is outside the inventory or cannot be assigned to a single QU entry, `quipu_id` is `NULL` and the original row stays available. Lookup tables keep their original identifiers.
+
 | Additional table | Contents |
 | --- | --- |
 | `source_manifest` | Source file paths and SHA-256 hashes. |
@@ -75,14 +79,13 @@ Large contains all 32 upstream tables (25 in `khipu.db` and 7 in `AS1-AS9.db`). 
 | `accepted_knot`, `accepted_color` | Curation inputs used for Medium's derived values and color patterns. |
 | `okr_registry` | The complete published KH identifier registry. |
 
-For example, `KH0002` is stored in the `as1_as9` supplement. Its source cord lengths and attachment positions can be queried directly:
+For example, `KH0002` is stored in the `as1_as9` supplement and maps to `QU0001`. Its source cord lengths and attachment positions can be queried directly by QU:
 
 ```sql
-SELECT c.CORD_ID, c.CORD_LEVEL, c.CORD_LENGTH, c.ATTACH_POS
-FROM source_record AS r
-JOIN as1_as9_cord AS c ON c.KHIPU_ID = r.okr_quipu_id
-WHERE r.source = 'as1_as9' AND r.okr_id = 'KH0002'
-ORDER BY c.CORD_LEVEL, c.CORD_ORDINAL, c.CORD_ID;
+SELECT CORD_ID, CORD_LEVEL, CORD_LENGTH, ATTACH_POS
+FROM as1_as9_cord
+WHERE quipu_id = 'QU0001'
+ORDER BY CORD_LEVEL, CORD_ORDINAL, CORD_ID;
 ```
 
 ## Provenance and citation
