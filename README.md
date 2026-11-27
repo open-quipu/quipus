@@ -1,18 +1,33 @@
 # Open Quipu Research Database
 
-Open Quipu defines a two-table research standard for citing, comparing, and reconstructing quipu records. This edition contains **600 curated inventory entries and 52,706 documented cords** from Open Khipu Repository (OKR) 2.1.0. It includes the recorded cord levels, including subsidiaries and upper cords. Inventory entries with no assignable cords are retained.
+Open Quipu is a research database for citing, comparing, and reconstructing quipu records from Open Khipu Repository (OKR) 2.1.0. The three editions let researchers start with a flat table, work with the full curated inventory, or inspect the upstream records behind it.
 
-## Download
+## Choose an edition
 
-| File | Contents |
-| --- | --- |
-| [`quipus.sqlite`](https://github.com/open-quipu/quipus/raw/refs/heads/main/quipus.sqlite) | Canonical SQLite database, with the `quipu` and `cord` tables. |
-| [`cords.csv`](https://github.com/open-quipu/quipus/raw/refs/heads/main/cords.csv) | All `cord` rows, in UTF-8 with a BOM. Empty cells represent SQL `NULL`. |
-| [`SHA256SUMS`](./SHA256SUMS) | Checksums for the published files. |
+| Edition | Best for | Contents | Downloads |
+| --- | --- | --- | --- |
+| **Small** | First queries, spreadsheets, and simple pattern comparisons | One table with **37,526 level-one cords**. Six columns: cord ID, quipu ID, OKR ID, order, value, and color. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.sqlite) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/cords.csv) |
+| **Medium** | Related cords, reconstruction, and research across the curated inventory | The canonical `quipu` and `cord` tables: **600 inventory entries and 52,706 cords** across all recorded levels. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.sqlite) · [Quipus CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.csv) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/cords.csv) |
+| **Large** | Auditing or working directly with source measurements and metadata | Medium plus every data table from both upstream SQLite files, the **702-entry KH registry**, and curation cross-references. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/large/quipus.sqlite) · [CSV tables](./large/csv/) |
 
-## First query
+The editions share the same quipu and cord identifiers where records overlap. CSVs use UTF-8 with a BOM. An empty CSV cell can represent SQL `NULL` or a source empty string; use SQLite if you need to distinguish them. [SHA-256 checksums](./SHA256SUMS) cover all downloads.
 
-Open the database with `sqlite3 quipus.sqlite` or a SQLite viewer. This query lists level-one cords for the OKR record `KH0002`:
+## Small: your first query
+
+Open `small/quipus.sqlite` with a SQLite viewer or `sqlite3 small/quipus.sqlite`. Here are the recorded orders, values, and colors of the 14 level-one cords of `KH0002`:
+
+```sql
+SELECT recorded_order, total_value, color_pattern
+FROM cord
+WHERE okr_id = 'KH0002'
+ORDER BY recorded_order, cord_id;
+```
+
+Small omits other cord levels and keeps rows with missing values. Filter by both `quipu_id` and `okr_id` to keep distinct records separate when comparing sequences.
+
+## Medium: the research schema
+
+Open `medium/quipus.sqlite`. This query joins the inventory to the cord table and identifies the record independently of its position in the quipu's list of OKR IDs:
 
 ```sql
 SELECT c.recorded_order, c.total_value, c.color_pattern
@@ -25,9 +40,7 @@ WHERE kh.value = 'KH0002' AND c.okr_level = 1
 ORDER BY c.recorded_order, c.cord_id;
 ```
 
-## Research schema
-
-The [SQL schema](https://github.com/open-quipu/quipus-processing/blob/main/schema.sql) defines field types, keys, and constraints.
+Remove the level filter to retrieve all 31 cords of `KH0002`, and use `parent_cord_id` to follow its branches. Medium retains inventory entries with no assignable cords. The [SQL schema](https://github.com/open-quipu/quipus-processing/blob/main/schema.sql) defines field types, keys, and constraints.
 
 ### `quipu` · one row per inventory entry
 
@@ -51,10 +64,31 @@ The [SQL schema](https://github.com/open-quipu/quipus-processing/blob/main/schem
 | `okr_classification` | Cord classification recorded in the OKR, when available. |
 | `okr_group_id`, `group_spacing_cm` | Source `CLUSTER_ID` and the referenced group's `SPACING`, in centimeters. Spacing is a group attribute repeated on its cords; read it once per group. A recorded zero remains zero. |
 
+## Large: work with the source records
+
+Large contains all 32 upstream tables (25 in `khipu.db` and 7 in `AS1-AS9.db`). Table names start with `okr_` or `as1_as9_` to keep the source files separate. Their columns and values are preserved, including knot positions, color intervals, physical measurements, original notes, and lookup codes. Source rows outside Medium's curated selection are also available. The copies preserve data, not the original indexes or constraints. Standalone spreadsheets, images, and other non-SQLite archival files remain in the [upstream OKR release](https://doi.org/10.5281/zenodo.18025748).
+
+| Additional table | Contents |
+| --- | --- |
+| `source_manifest` | Source file paths and SHA-256 hashes. |
+| `source_record` | Cross-reference from assignable curated records to their file namespaces, numeric OKR IDs, and public KH codes. |
+| `accepted_knot`, `accepted_color` | Curation inputs used for Medium's derived values and color patterns. |
+| `okr_registry` | The complete published KH identifier registry. |
+
+For example, `KH0002` is stored in the `as1_as9` supplement. Its source cord lengths and attachment positions can be queried directly:
+
+```sql
+SELECT c.CORD_ID, c.CORD_LEVEL, c.CORD_LENGTH, c.ATTACH_POS
+FROM source_record AS r
+JOIN as1_as9_cord AS c ON c.KHIPU_ID = r.okr_quipu_id
+WHERE r.source = 'as1_as9' AND r.okr_id = 'KH0002'
+ORDER BY c.CORD_LEVEL, c.CORD_ORDINAL, c.CORD_ID;
+```
+
 ## Provenance and citation
 
 The measurements come from [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748) and its contributors. This edition uses the curatorial selection developed by Alejo Rojas for Ecosistema del Quipu. Image links point to [Khipu Field Guide](https://www.khipufieldguide.com/); the images are not distributed here.
 
-When citing this database, include the [Open Quipu repository](https://github.com/open-quipu/quipus), the Git commit used, and the upstream OKR DOI. The code and inputs needed to regenerate this edition are in [`open-quipu/quipus-processing`](https://github.com/open-quipu/quipus-processing).
+When citing this database, include the [Open Quipu repository](https://github.com/open-quipu/quipus), the edition and Git commit used, and the upstream OKR DOI. The code and inputs needed to regenerate the editions are in [`open-quipu/quipus-processing`](https://github.com/open-quipu/quipus-processing).
 
 Licensed under [MIT](./LICENSE). The [original OKR license notice](./LICENSE-OKR.txt) is retained.
