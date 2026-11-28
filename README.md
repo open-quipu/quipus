@@ -6,7 +6,7 @@ Open Quipu is a research database for citing, comparing, and reconstructing quip
 
 | Edition | Best for | Contents | Downloads |
 | --- | --- | --- | --- |
-| **Small** | First queries, spreadsheets, and simple pattern comparisons | A six-column table with **37,526 level-one cords**, plus a one-column inventory of QU IDs. No join is needed to explore order, value, and color. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.sqlite) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/cords.csv) · [Quipu IDs CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.csv) |
+| **Small** | First queries, spreadsheets, and simple pattern comparisons | **37,526 level-one cords** with order, value, color, group ID, and recorded spacing, plus a one-column inventory of QU IDs. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.sqlite) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/cords.csv) · [Quipu IDs CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/small/quipus.csv) |
 | **Medium** | Related cords, reconstruction, and research across the curated inventory | The canonical `quipu` and `cord` tables: **600 inventory entries and 52,706 cords** across all recorded levels. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.sqlite) · [Quipus CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/quipus.csv) · [Cords CSV](https://github.com/open-quipu/quipus/raw/refs/heads/main/medium/cords.csv) |
 | **Large** | Auditing or working directly with source measurements and metadata | Medium plus every data table from both upstream SQLite files, the **702-entry KH registry**, and curation cross-references. | [SQLite](https://github.com/open-quipu/quipus/raw/refs/heads/main/large/quipus.sqlite) · [CSV tables](./large/csv/) |
 
@@ -16,16 +16,16 @@ CSVs use UTF-8 with a BOM. An empty CSV cell can represent SQL `NULL` or a sourc
 
 ## Small: your first query
 
-Open `small/quipus.sqlite` with a SQLite viewer or `sqlite3 small/quipus.sqlite`. Here are the recorded orders, values, and colors of the 14 level-one cords of `KH0002`:
+Open `small/quipus.sqlite` with a SQLite viewer or `sqlite3 small/quipus.sqlite`. Here are the recorded orders, values, colors, and groups of the 14 level-one cords of `KH0002`:
 
 ```sql
-SELECT recorded_order, total_value, color_pattern
+SELECT recorded_order, total_value, color_pattern, okr_group_id, group_spacing_cm
 FROM cord
 WHERE okr_id = 'KH0002'
 ORDER BY recorded_order, cord_id;
 ```
 
-Small omits other cord levels and keeps rows with missing values. Filter by both `quipu_id` and `okr_id` to keep distinct records separate when comparing sequences.
+Small omits other cord levels and keeps rows with missing values. Filter by both `quipu_id` and `okr_id` to keep distinct records separate when comparing sequences. `group_spacing_cm` is the recorded spacing for the group, repeated on its cords; read it once per `okr_group_id` within the record.
 
 ## Medium: the research schema
 
